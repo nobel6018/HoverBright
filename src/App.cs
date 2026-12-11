@@ -367,9 +367,26 @@ namespace HoverBright
             // (즉시 원복하면 드라이버가 이벤트를 중복으로 보낸다).
             bool inBurst = burstPanel == panel;
             int prev = inBurst ? burstLast : panel.Brightness;
+
+            // 누르는 중 같은 값이 다시 오면(중복 이벤트) 무시
+            if (inBurst && b == prev)
+            {
+                burstRevert.Stop(); burstRevert.Start();
+                return;
+            }
+
+            // 가운데로 옮긴 직후 드라이버가 늦게 보내는 이전 값(예: 100)은 무시하고 계속 누르는 중으로 본다
+            if (inBurst && unchecked(Environment.TickCount - recenterTick) < 500 && Math.Abs(b - prev) > 20)
+            {
+                Log("ignore stale " + b + " after recenter");
+                burstRevert.Stop(); burstRevert.Start();
+                return;
+            }
             Mon cur = MonitorUnderCursor();
             bool redirect = cfg.LaptopKeysFollowMouse && cur != null && cur != panel && !cur.IsInternal
-                && prev >= 0 && b != prev && Math.Abs(b - prev) <= 20;
+                && prev >= 0 && (inBurst
+                    ? b != prev && Math.Abs(b - prev) <= 50          // 누르는 중: 순서가 뒤섞여도 합계가 맞도록 모두 센다
+                    : Math.Abs(b - prev) >= 5 && Math.Abs(b - prev) <= 20); // 새로 누름: 키 한 번 크기의 변화만
 
             if (!redirect)
             {
@@ -389,14 +406,29 @@ namespace HoverBright
             }
             burstLast = b;
             if (unchecked(Environment.TickCount - lastRawKeyTick) > 800) // raw input에서 이미 처리한 키가 아니면
-                Adjust(cur, Math.Sign(b - prev) * cfg.Step);
+            {
+                // 이벤트가 합쳐지거나 순서가 바뀌어 와도 합계가 맞도록 변화량에 비례해 단계를 센다
+                int d = b - prev;
+                if (Math.Abs(d) < panelKeyUnit) panelKeyUnit = Math.Max(5, Math.Abs(d)); // 키 한 번의 변화량(보통 10)
+                int steps = Math.Max(1, (int)Math.Round(Math.Abs(d) / (double)panelKeyUnit));
+                for (int i = 0; i < steps; i++) Adjust(cur, Math.Sign(d) * cfg.Step);
+            }
 
-            if (b <= 0 || b >= 100) EndBurst(); // 끝에 닿으면 그 방향 키가 더 이상 이벤트를 내지 않으므로 바로 원복
-            else { burstRevert.Stop(); burstRevert.Start(); }
+            // 0%나 100%에 닿으면 Windows가 그 방향으로 더 이상 이벤트를 내지 않는다(꾹 누르기가 멈춤).
+            // 누르는 동안에는 패널을 50%로 옮겨 여유를 만들고, 키를 놓으면 원래 값으로 되돌린다.
+            if (b <= 0 || b >= 100)
+            {
+                Log("recenter panel from " + b);
+                panel.Set(HiddenPanelLevel);
+                burstLast = HiddenPanelLevel;
+                recenterTick = Environment.TickCount;
+            }
+            burstRevert.Stop(); burstRevert.Start();
         }
 
+        int panelKeyUnit = 10;
         Mon burstPanel, revertPanel;
-        int burstBase, burstLast = -1, revertValue, revertTick;
+        int burstBase, burstLast = -1, revertValue, revertTick, recenterTick = Environment.TickCount - 100000;
         readonly Timer burstRevert = new Timer { Interval = 600 };
 
         void EndBurst()
@@ -596,6 +628,8 @@ namespace HoverBright
         }
     }
 }
+
+
 
 
 
