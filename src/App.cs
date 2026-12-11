@@ -560,8 +560,11 @@ namespace HoverBright
 
         void BuildMenu()
         {
-            foreach (ToolStripItem it in menu.Items) it.Dispose();
+            // Dispose()가 항목을 컬렉션에서 빼므로 복사본을 돌면서 정리
+            var oldItems = new ToolStripItem[menu.Items.Count];
+            menu.Items.CopyTo(oldItems, 0);
             menu.Items.Clear();
+            foreach (var it in oldItems) it.Dispose();
 
             float dpi = 96f;
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX;
