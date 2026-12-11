@@ -391,9 +391,23 @@ namespace HoverBright
             if (!redirect)
             {
                 if (inBurst) { burstPanel = null; burstRevert.Stop(); }
-                // 커서가 노트북 화면 위에 있을 때 밝기 키 → Windows가 이미 바꿨으니 우리 OSD(모델명 포함)만 표시
-                if (!hidden && cur == panel && prev >= 0 && b != prev && Math.Abs(b - prev) <= 20)
-                    Osd(panel, b, null);
+                // 커서가 노트북 화면 위에 있을 때 밝기 키: Windows는 10%씩 바꾸므로
+                // 외부 모니터와 같은 단계(Step)로 고쳐 맞춘다. 정확히 키 한 번 크기의 변화만 키로 본다
+                // (설정 앱 슬라이더 같은 다른 변경과 싸우지 않도록).
+                int d = b - prev;
+                bool keyLike = !hidden && cur == panel && prev >= 0
+                    && (Math.Abs(d) == panelKeyUnit || Math.Abs(d) == 2 * panelKeyUnit
+                        || ((b == 0 || b == 100) && d != 0 && Math.Abs(d) < panelKeyUnit)); // 끝에서는 10보다 작게 움직임
+                if (keyLike)
+                {
+                    int target = prev;
+                    for (int i = Math.Max(1, Math.Abs(d) / panelKeyUnit); i > 0; i--) target = Snap(target, Math.Sign(d) * cfg.Step);
+                    if (target != b) panel.Set(target); // 정책 밝기로 쓰므로 다음 키도 이 값에서 이어진다
+                    else panel.Brightness = b;
+                    lastKnown[panel.Key] = target;
+                    Osd(panel, target, null);
+                    return;
+                }
                 panel.Brightness = b;
                 lastKnown[panel.Key] = b;
                 return;
@@ -409,7 +423,7 @@ namespace HoverBright
             {
                 // 이벤트가 합쳐지거나 순서가 바뀌어 와도 합계가 맞도록 변화량에 비례해 단계를 센다
                 int d = b - prev;
-                if (Math.Abs(d) < panelKeyUnit) panelKeyUnit = Math.Max(5, Math.Abs(d)); // 키 한 번의 변화량(보통 10)
+                if (!inBurst && Math.Abs(d) < panelKeyUnit) panelKeyUnit = Math.Max(5, Math.Abs(d)); // 키 한 번의 변화량(보통 10). 순서가 뒤섞이지 않는 첫 이벤트에서만 학습
                 int steps = Math.Max(1, (int)Math.Round(Math.Abs(d) / (double)panelKeyUnit));
                 for (int i = 0; i < steps; i++) Adjust(cur, Math.Sign(d) * cfg.Step);
             }
@@ -628,6 +642,8 @@ namespace HoverBright
         }
     }
 }
+
+
 
 
 
