@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -6,17 +7,27 @@ namespace HoverBright
 {
     static class Program
     {
+        public static bool AfterUpdate;
+
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
-            bool created;
-            using (var mutex = new Mutex(true, @"Local\HoverBright.SingleInstance", out created))
+            AfterUpdate = args.Contains("--after-update");
+            using (var mutex = new Mutex(false, @"Local\HoverBright.SingleInstance"))
             {
-                if (!created) return;
-                try { Native.SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { } // Per-monitor v2
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new App());
+                bool owned;
+                // 업데이트 직후에는 이전 버전이 끝날 때까지 기다린다
+                try { owned = mutex.WaitOne(AfterUpdate ? 15000 : 0); }
+                catch (AbandonedMutexException) { owned = true; }
+                if (!owned) return;
+                try
+                {
+                    try { Native.SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { } // Per-monitor v2
+                    Application.EnableVisualStyles();
+                    Application.SetCompatibleTextRenderingDefault(false);
+                    Application.Run(new App());
+                }
+                finally { mutex.ReleaseMutex(); }
             }
         }
     }

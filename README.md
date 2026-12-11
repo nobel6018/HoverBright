@@ -19,9 +19,15 @@ macOS MonitorControl처럼, **마우스 커서가 올라가 있는 모니터**�
 
 트레이 아이콘을 클릭하면 모니터별 밝기 슬라이더가 나오고, "Windows 시작 시 실행"도 켤 수 있습니다.
 
+## 자동 업데이트
+
+실행 1분 뒤와 그 뒤 6시간마다 [GitHub 릴리스](https://github.com/nobel6018/HoverBright/releases/latest)를 확인해, 새 버전이 있으면 내려받아 바꾸고 다시 실행합니다. 트레이 메뉴의 "업데이트 확인"으로 바로 확인할 수도 있고, 설정 창에서 끌 수 있습니다. exe가 있는 폴더에 쓰기 권한이 있어야 합니다(Program Files에 두지 마세요).
+
 ## 빌드
 
-`build.cmd` 실행 → `bin\HoverBright.exe`. Windows에 기본으로 들어 있는 .NET Framework 4.x 컴파일러를 쓰므로 따로 설치할 것이 없습니다.
+`build.cmd` 실행 → `bin\HoverBright.exe`.
+
+릴리스: `src\Version.cs`의 버전을 올려 커밋한 뒤 `release.ps1` 실행 (태그 푸시 + 릴리스에 exe 업로드). Windows에 기본으로 들어 있는 .NET Framework 4.x 컴파일러를 쓰므로 따로 설치할 것이 없습니다.
 
 ## 한계
 
@@ -29,6 +35,7 @@ macOS MonitorControl처럼, **마우스 커서가 올라가 있는 모니터**�
 - 노트북 밝기 키는 키 입력이 아니라 "내장 화면 밝기 변경" 이벤트로만 들어옵니다. 그래서 내장 화면이 이미 100%나 0%이면 그 방향 키는 감지되지 않습니다. 덮개를 닫아 둔 경우에는 내장 화면을 50%에 두어 이 문제를 피합니다.
 - 디버그 로그: 환경 변수 `HOVERBRIGHT_DEBUG=1`로 실행하면 `%APPDATA%\HoverBright\debug.log`에 기록합니다.
 - DDC/CI를 지원하지 않는 모니터(일부 TV, 독/어댑터 경유)는 조절할 수 없습니다.
+
 
 
 

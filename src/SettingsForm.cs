@@ -87,12 +87,13 @@ namespace HoverBright
         readonly CheckBox mediaKeys = new CheckBox { Text = "키보드 밝기 키(HID)를 커서 위치 모니터에 적용", AutoSize = true };
         readonly CheckBox laptopKeys = new CheckBox { Text = "노트북 Fn 밝기 키를 커서 위치 모니터에 적용", AutoSize = true };
         readonly CheckBox showOsd = new CheckBox { Text = "화면 표시(OSD) 보이기", AutoSize = true };
+        readonly CheckBox autoUpdate = new CheckBox { Text = "새 버전 자동 업데이트", AutoSize = true };
         public readonly CheckBox Startup = new CheckBox { Text = "Windows 시작 시 실행", AutoSize = true };
 
         public SettingsForm(Settings s, bool startup)
         {
             original = s;
-            Text = "HoverBright 설정";
+            Text = "HoverBright 설정 (v" + Updater.CurrentText + ")";
             Font = new Font("Segoe UI", 9f);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
@@ -125,6 +126,7 @@ namespace HoverBright
             Full(t, showOsd);
             Row(t, "OSD 표시 시간(ms)", osdMs);
             Full(t, Startup);
+            Full(t, autoUpdate);
 
             var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 14, 0, 0) };
             var ok = new Button { Text = "저장", AutoSize = true, DialogResult = DialogResult.None };
@@ -173,7 +175,7 @@ namespace HoverBright
             upFine.Value = s.KeyUpFine; downFine.Value = s.KeyDownFine;
             allUp.Value = s.KeyAllUp; allDown.Value = s.KeyAllDown;
             step.Value = s.Step; fineStep.Value = s.FineStep; osdMs.Value = s.OsdMilliseconds;
-            mediaKeys.Checked = s.MediaKeys; laptopKeys.Checked = s.LaptopKeysFollowMouse; showOsd.Checked = s.ShowOsd;
+            mediaKeys.Checked = s.MediaKeys; laptopKeys.Checked = s.LaptopKeysFollowMouse; showOsd.Checked = s.ShowOsd; autoUpdate.Checked = s.AutoUpdate;
         }
 
         void Save()
@@ -201,13 +203,14 @@ namespace HoverBright
             s.KeyUpFine = upFine.Value; s.KeyDownFine = downFine.Value;
             s.KeyAllUp = allUp.Value; s.KeyAllDown = allDown.Value;
             s.Step = (int)step.Value; s.FineStep = (int)fineStep.Value; s.OsdMilliseconds = (int)osdMs.Value;
-            s.MediaKeys = mediaKeys.Checked; s.LaptopKeysFollowMouse = laptopKeys.Checked; s.ShowOsd = showOsd.Checked;
+            s.MediaKeys = mediaKeys.Checked; s.LaptopKeysFollowMouse = laptopKeys.Checked; s.ShowOsd = showOsd.Checked; s.AutoUpdate = autoUpdate.Checked;
             Result = s;
             DialogResult = DialogResult.OK;
             Close();
         }
     }
 }
+
 
 
 

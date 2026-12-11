@@ -67,6 +67,67 @@ namespace HoverBright
             RefreshMonitors();
             ApplyInputSettings();
             StartPanelWatcher();
+
+            // 자동 업데이트: 시작 1분 뒤 한 번, 이후 6시간마다
+            updateTimer.Interval = 60 * 1000;
+            updateTimer.Tick += (s, e) => { updateTimer.Interval = 6 * 60 * 60 * 1000; if (cfg.AutoUpdate) CheckForUpdate(false); };
+            updateTimer.Start();
+            if (Program.AfterUpdate)
+            {
+                tray.ShowBalloonTip(4000, AppName, "v" + Updater.CurrentText + "(으)로 업데이트했습니다.", ToolTipIcon.Info);
+                System.Threading.ThreadPool.QueueUserWorkItem(_ => Updater.Cleanup());
+            }
+        }
+
+        // ------------------------------------------------------------------ 업데이트
+
+        readonly Timer updateTimer = new Timer();
+        bool updating;
+
+        /// <param name="manual">메뉴에서 직접 누른 경우: 결과를 항상 알려준다</param>
+        void CheckForUpdate(bool manual)
+        {
+            if (updating) return;
+            updating = true;
+            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Updater.Release r = null;
+                string newExe = null;
+                Exception error = null;
+                try
+                {
+                    r = Updater.Latest();
+                    if (Updater.IsNewer(r)) newExe = Updater.Download(r);
+                }
+                catch (Exception ex) { error = ex; }
+                ui.BeginInvoke((Action)(() => FinishUpdate(manual, r, newExe, error)));
+            });
+        }
+
+        void FinishUpdate(bool manual, Updater.Release r, string newExe, Exception error)
+        {
+            updating = false;
+            if (error != null)
+            {
+                Log("update check failed: " + error.Message);
+                if (manual) tray.ShowBalloonTip(4000, AppName, "업데이트 확인 실패: " + error.Message, ToolTipIcon.Warning);
+                return;
+            }
+            if (newExe == null)
+            {
+                if (manual) tray.ShowBalloonTip(3000, AppName, "최신 버전입니다 (v" + Updater.CurrentText + ").", ToolTipIcon.Info);
+                return;
+            }
+            if (settingsForm != null) return; // 설정 창을 쓰는 중이면 다음 확인 때 적용
+            try
+            {
+                Updater.ApplyAndRestart(newExe);
+                ExitThread();
+            }
+            catch (Exception ex)
+            {
+                tray.ShowBalloonTip(5000, AppName, "업데이트를 적용하지 못했습니다(" + ex.Message + "). " + r.PageUrl + " 에서 직접 받아 주세요.", ToolTipIcon.Warning);
+            }
         }
 
         // ------------------------------------------------------------------ 모니터
@@ -540,6 +601,7 @@ namespace HoverBright
             settingsItem.Font = new Font(settingsItem.Font, FontStyle.Bold);
             menu.Items.Add(settingsItem);
             menu.Items.Add("모니터 다시 검색", null, (a, b) => RefreshMonitors());
+            menu.Items.Add("업데이트 확인 (현재 v" + Updater.CurrentText + ")", null, (a, b) => CheckForUpdate(true));
             var startup = new ToolStripMenuItem("Windows 시작 시 실행") { Checked = IsStartup() };
             startup.Click += (a, b) => SetStartup(!IsStartup());
             menu.Items.Add(startup);

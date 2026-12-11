@@ -21,6 +21,7 @@ namespace HoverBright
         public bool LaptopKeysFollowMouse = true;
         public bool ShowOsd = true;
         public int OsdMilliseconds = 1500;
+        public bool AutoUpdate = true;
 
         public static readonly string Dir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "HoverBright");
@@ -56,6 +57,9 @@ LaptopKeysFollowMouse = {LaptopKeysFollowMouse}
 ; 화면 표시(OSD)
 ShowOsd = {ShowOsd}
 OsdMilliseconds = {OsdMilliseconds}
+
+; GitHub 릴리스에서 새 버전을 자동으로 받아 설치
+AutoUpdate = {AutoUpdate}
 ";
 
         public static Settings Load()
@@ -85,6 +89,7 @@ OsdMilliseconds = {OsdMilliseconds}
                 s.LaptopKeysFollowMouse = Bool(map, "LaptopKeysFollowMouse", s.LaptopKeysFollowMouse);
                 s.ShowOsd = Bool(map, "ShowOsd", s.ShowOsd);
                 s.OsdMilliseconds = Int(map, "OsdMilliseconds", s.OsdMilliseconds, 300, 10000);
+                s.AutoUpdate = Bool(map, "AutoUpdate", s.AutoUpdate);
 
                 // v1 기본 단축키(Ctrl+Alt+F1/F2)를 그대로 쓰던 설정은 새 기본값(F5/F6)으로 옮긴다
                 if (Int(map, "Version", 1, 1, 1000) < CurrentVersion)
@@ -117,7 +122,8 @@ OsdMilliseconds = {OsdMilliseconds}
                 .Replace("{MediaKeys}", MediaKeys ? "true" : "false")
                 .Replace("{LaptopKeysFollowMouse}", LaptopKeysFollowMouse ? "true" : "false")
                 .Replace("{ShowOsd}", ShowOsd ? "true" : "false")
-                .Replace("{OsdMilliseconds}", OsdMilliseconds.ToString());
+                .Replace("{OsdMilliseconds}", OsdMilliseconds.ToString())
+                .Replace("{AutoUpdate}", AutoUpdate ? "true" : "false");
             File.WriteAllText(FilePath, t, new UTF8Encoding(true));
         }
 
@@ -168,3 +174,4 @@ OsdMilliseconds = {OsdMilliseconds}
         }
     }
 }
+
