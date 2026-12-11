@@ -143,7 +143,9 @@ namespace HoverBright
         {
             if (IsInternal)
             {
-                WmiPanel.Set(WmiInstance, percent);
+                bool ok = false;
+                try { ok = PolicyBrightness.Set(percent); } catch { }
+                if (!ok) WmiPanel.Set(WmiInstance, percent);
                 return;
             }
             uint v = (uint)Math.Round(percent * ddcMax / 100.0);
@@ -259,6 +261,40 @@ namespace HoverBright
             }
             list.Sort((a, b) => a.Bounds.Left != b.Bounds.Left ? a.Bounds.Left.CompareTo(b.Bounds.Left) : a.Bounds.Top.CompareTo(b.Bounds.Top));
             return list;
+        }
+    }
+
+    /// <summary>
+    /// 전원 계획의 '디스플레이 밝기' 값을 바꿔 내장 패널 밝기를 설정한다.
+    /// 노트북 밝기 키도 이 값을 바꾸므로, WMI 재정의(WmiSetBrightness)와 달리 키 처리와 충돌하지 않는다.
+    /// </summary>
+    static class PolicyBrightness
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        struct SYSTEM_POWER_STATUS { public byte ACLineStatus, BatteryFlag, BatteryLifePercent, SystemStatusFlag; public int BatteryLifeTime, BatteryFullLifeTime; }
+        [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS s);
+        [DllImport("powrprof.dll")] static extern uint PowerGetActiveScheme(IntPtr root, out IntPtr scheme);
+        [DllImport("powrprof.dll")] static extern uint PowerWriteACValueIndex(IntPtr root, ref Guid scheme, ref Guid sub, ref Guid setting, uint value);
+        [DllImport("powrprof.dll")] static extern uint PowerWriteDCValueIndex(IntPtr root, ref Guid scheme, ref Guid sub, ref Guid setting, uint value);
+        [DllImport("powrprof.dll")] static extern uint PowerSetActiveScheme(IntPtr root, ref Guid scheme);
+        [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr p);
+
+        static Guid SubVideo = new Guid("7516b95f-f776-4464-8c53-06167f40cc99");
+        static Guid Brightness = new Guid("aded5e82-b909-4619-9949-f5d71dac0bcb");
+
+        public static bool Set(int percent)
+        {
+            IntPtr p;
+            if (PowerGetActiveScheme(IntPtr.Zero, out p) != 0) return false;
+            Guid scheme = (Guid)Marshal.PtrToStructure(p, typeof(Guid));
+            LocalFree(p);
+            SYSTEM_POWER_STATUS st;
+            bool onBattery = GetSystemPowerStatus(out st) && st.ACLineStatus == 0;
+            uint r = onBattery
+                ? PowerWriteDCValueIndex(IntPtr.Zero, ref scheme, ref SubVideo, ref Brightness, (uint)percent)
+                : PowerWriteACValueIndex(IntPtr.Zero, ref scheme, ref SubVideo, ref Brightness, (uint)percent);
+            if (r != 0) return false;
+            return PowerSetActiveScheme(IntPtr.Zero, ref scheme) == 0;
         }
     }
 
